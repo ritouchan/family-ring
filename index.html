@@ -9,6 +9,7 @@
   body{margin:0;font-family:-apple-system,"Hiragino Sans",sans-serif;background:#faf8f4;color:#2b2b2b}
   main{max-width:560px;margin:0 auto;padding:0 12px 40px}
   #top{position:sticky;top:0;z-index:5;background:#faf8f4;padding:6px 0 4px}
+  body.typing #top{position:static}   /* 入力中は円を固定しない（キーボードと重ならないように） */
   #circle{width:min(100%,52vh);aspect-ratio:1/1;margin:0 auto;display:block}
   #circle svg{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
   .scrub{display:flex;align-items:center;gap:6px;margin-top:2px}
@@ -61,12 +62,11 @@
 
 <details>
   <summary>見え方を変える</summary>
-  <div class="opt"><b>1周の年数（年をそろえるときは、いちばん年上の人の生まれ年から）</b>
+  <div class="opt"><b>1周の年数（いちばん年上の人の生まれ年から）</b>
     <div class="seg" id="spanbtns"><button data-v="80">80</button><button data-v="100">100</button><button data-v="150">150</button><button data-v="300">300</button></div>
     <div style="margin-top:4px"><input type="number" id="spanin" value="100" min="20" max="1000" style="width:90px"> 年（自由に入力）</div></div>
   <div class="opt"><b>目立たせる人（上の「人を入れる」の人から選びます）</b><div class="seg" id="focusbtns"></div></div>
   <div class="opt"><b>回る向き</b><div class="seg" data-key="dir"><button data-v="ccw">左回り</button><button data-v="cw">右回り</button></div></div>
-  <div class="opt"><b>輪の合わせ方</b><div class="seg" data-key="align"><button data-v="year">同じ年を同じ向きに</button><button data-v="zero">0歳をそろえて上に</button></div></div>
   <div class="opt" id="eraopt"><b>年の表示（円の中央）</b><div class="seg" data-key="era"><button data-v="off">西暦のみ</button><button data-v="on">和暦も出す</button></div></div>
   <div class="legend" id="legend"></div>
 </details>
@@ -91,7 +91,7 @@ let baseY=0;
 
 let uid=0;
 let people=[ // ダミー
-  {n:'祖父',y:1930,d:2005},{n:'祖母',y:1935,d:0},{n:'父',y:1960,d:0},{n:'母',y:1965,d:0},
+  {n:'祖父',y:1934,d:2008},{n:'祖母',y:1937,d:0},{n:'父',y:1960,d:0},{n:'母',y:1965,d:0},
   {n:'本人',y:1985,d:0},{n:'パートナー',y:1990,d:0},{n:'子1',y:2015,d:0},{n:'子2',y:2022,d:0}
 ].map(p=>({...p,id:++uid}));
 S.focus=people.find(p=>p.n==='本人').id;       // 目立たせる人（初期は本人）
@@ -173,7 +173,7 @@ function draw(){
     const offset=yearMode?p.y-baseY:0;
     const life=(p.d&&p.d>p.y)?p.d-p.y:100;       // 没年があれば、そこまで描く
     const handAge = yearMode ? hand-p.y : hand;        // 針の位置での年齢
-    need=Math.max(need,offset+life);
+    need=Math.max(need,offset+Math.min(life,Math.max(1,NOW-p.y+1)));   // 未来の分は、はみ出ても案内しない
     for(let age=0;age<SPAN;age++){
       if(age>=life)break;
       const a0=offset+age,a1=a0+1; if(a1>SPAN)break;
@@ -265,6 +265,20 @@ document.querySelectorAll('#spanbtns button').forEach(b=>b.onclick=()=>{S.span=+
 spanIn.oninput=()=>{const v=+spanIn.value; if(v>=20){S.span=v;document.querySelectorAll('#spanbtns button').forEach(b=>b.classList.toggle('on',+b.dataset.v===v));draw();}};
 syncSpan();
 renderPeople(); draw();
+// ---- 入力中は、円の固定をはずす（iPadなどで、入力欄がキーボードや円に隠れないように） ----
+const pe=document.getElementById('people');
+if(pe){
+  pe.addEventListener('focusin',e=>{
+    if(e.target.matches('input')){
+      document.body.classList.add('typing');
+      const el=e.target;
+      setTimeout(()=>{ try{el.scrollIntoView({block:'center',behavior:'smooth'});}catch(_){} },350);
+    }
+  });
+  pe.addEventListener('focusout',()=>{
+    setTimeout(()=>{ const a=document.activeElement; if(!(a&&pe.contains(a)&&a.matches('input'))) document.body.classList.remove('typing'); },200);
+  });
+}
 </script>
 </body>
 </html>
